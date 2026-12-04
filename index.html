@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>智枢 · 智能体实时指挥中心</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d7a8a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' fill='white' font-family='sans-serif'%3E枢%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #e8f0f4;
+      --bg1: #d4e4ec;
+      --bg2: #c5d8e4;
+      --ink: #1a2b36;
+      --ink-soft: #4a6270;
+      --panel: rgba(255, 255, 255, 0.72);
+      --panel-border: rgba(26, 43, 54, 0.12);
+      --glass: rgba(180, 220, 235, 0.35);
+      --accent: #0d7a8a;
+      --accent-2: #c45c26;
+      --ok: #1f9d5c;
+      --wait: #d4a017;
+      --err: #d64545;
+      --idle: #7a8a94;
+      --shadow: 0 12px 40px rgba(26, 43, 54, 0.12);
+      --radius: 16px;
+      --font: "Noto Sans SC", sans-serif;
+      --display: "Syne", "Noto Sans SC", sans-serif;
+      --chat-h: 72px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    [data-theme="dark"] {
+      --bg0: #0f171c;
+      --bg1: #152229;
+      --bg2: #1c2d38;
+      --ink: #e8f2f6;
+      --ink-soft: #9bb0bc;
+      --panel: rgba(18, 28, 36, 0.78);
+      --panel-border: rgba(180, 210, 220, 0.14);
+      --glass: rgba(60, 110, 130, 0.28);
+      --accent: #3ec4d4;
+      --accent-2: #e08a4f;
+      --shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 700px at 15% 10%, var(--bg2), transparent 55%),
+        radial-gradient(900px 600px at 90% 80%, rgba(13, 122, 138, 0.18), transparent 50%),
+        linear-gradient(160deg, var(--bg0), var(--bg1));
+      overflow: hidden;
+    }
+    #app {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) 1fr minmax(260px, 320px);
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+      gap: 12px;
+      padding: 12px;
+      padding-bottom: calc(12px + var(--safe-b));
+    }
+    header.top {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+      letter-spacing: 0.02em;
+      line-height: 1;
+      background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      white-space: nowrap;
+    }
+    .brand small {
+      display: block;
+      font-family: var(--font);
+      font-weight: 500;
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      color: var(--ink-soft);
+      background: none;
+      -webkit-background-clip: unset;
+      margin-top: 4px;
+    }
+    .search-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 420px;
+      margin-left: auto;
+    }
+    .search-wrap input, .chat-input input, .reply-box input {
+      width: 100%;
+      border: 1px solid var(--panel-border);
+      background: rgba(255,255,255,0.35);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font: 500 0.9rem var(--font);
+      outline: none;
+    }
+    [data-theme="dark"] .search-wrap input,
+    [data-theme="dark"] .chat-input input,
+    [data-theme="dark"] .reply-box input {
+      background: rgba(0,0,0,0.25);
+    }
+    .search-wrap input:focus, .chat-input input:focus { border-color: var(--accent); }
+    .toolbar { display: flex; gap: 8px; align-items: center; }
+    button.icon, button.chip, .chat-input button, .actions button {
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font: 600 0.82rem var(--font);
+      cursor: pointer;
+      transition: transform .15s ease, background .2s ease, border-color .2s;
+    }
+    button.icon:hover, button.chip:hover, .actions button:hover { transform: translateY(-1px); border-color: var(--accent); }
+    button.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel h2 {
+      margin: 0;
+      padding: 14px 16px 8px;
+      font-family: var(--display);
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .panel-scroll { overflow: auto; padding: 0 12px 14px; flex: 1; min-height: 0; }
+    .section { margin-top: 10px; }
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--ink-soft);
+      margin: 8px 4px 6px;
+      text-transform: uppercase;
+    }
+    .floor-nav button, .list-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font: 500 0.86rem var(--font);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .floor-nav button:hover, .list-item:hover, .floor-nav button.active {
+      background: rgba(13, 122, 138, 0.1);
+      border-color: var(--panel-border);
+    }
+    .floor-nav button.active { border-color: var(--accent); }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #fff;
+    }
+    .badge.ok { background: var(--ok); }
+    .badge.wait { background: var(--wait); }
+    .badge.err { background: var(--err); }
+    .badge.idle { background: var(--idle); }
+    .list-item .meta { color: var(--ink-soft); font-size: 0.75rem; }
+    .stage-wrap {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.18), transparent 30%),
+        radial-gradient(ellipse at 50% 120%, rgba(13,122,138,0.25), transparent 55%),
+        linear-gradient(180deg, var(--bg1), var(--bg0));
+      min-height: 0;
+    }
+    #scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #scene.dragging { cursor: grabbing; }
+    .hud {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .hud span {
+      pointer-events: none;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      backdrop-filter: blur(10px);
+    }
+    .legend {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      right: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      max-width: 55%;
+    }
+    .legend span {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      backdrop-filter: blur(10px);
+    }
+    .legend i {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px;
+    }
+    .detail-empty {
+      padding: 24px 16px;
+      color: var(--ink-soft);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    .agent-head {
+      display: flex; gap: 12px; align-items: center;
+      padding: 4px 4px 12px;
+    }
+    .swatch {
+      width: 42px; height: 42px; border-radius: 14px;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+    }
+    .agent-head h3 { margin: 0; font-size: 1.05rem; }
+    .agent-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 0.8rem; }
+    .kv { display: grid; grid-template-columns: 72px 1fr; gap: 6px 10px; font-size: 0.84rem; margin: 8px 0; }
+    .kv span:nth-child(odd) { color: var(--ink-soft); }
+    .progress {
+      height: 8px; border-radius: 999px; background: rgba(122,138,148,0.25); overflow: hidden; margin: 6px 0 12px;
+    }
+    .progress > i {
+      display: block; height: 100%; border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      width: 0%; transition: width .35s ease;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+    .actions button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .actions button.warn { background: var(--wait); color: #1a1a1a; border-color: transparent; }
+    .actions button.danger { background: var(--err); color: #fff; border-color: transparent; }
+    .log {
+      font-size: 0.78rem; line-height: 1.5; color: var(--ink-soft);
+      border-top: 1px solid var(--panel-border); padding-top: 8px; max-height: 180px; overflow: auto;
+    }
+    .log div { margin-bottom: 6px; }
+    .chat-bar {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-rows: auto auto;
+      gap: 8px;
+      min-height: var(--chat-h);
+    }
+    .chat-log {
+      max-height: 110px;
+      overflow: auto;
+      padding: 8px 14px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      backdrop-filter: blur(12px);
+    }
+    .chat-log .sys { color: var(--ink-soft); }
+    .chat-log .user { color: var(--accent); font-weight: 600; }
+    .chat-log .bot { color: var(--ink); }
+    .chat-input {
+      display: flex; gap: 8px; align-items: center;
+      padding: 8px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+    }
+    .chat-input input { border: none; background: transparent; padding: 8px 12px; }
+    .hint { font-size: 0.7rem; color: var(--ink-soft); padding: 0 8px; white-space: nowrap; }
+    .mobile-tabs {
+      display: none;
+      grid-column: 1 / -1;
+      gap: 8px;
+    }
+    .mobile-tabs button { flex: 1; }
+    .toast {
+      position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%) translateY(20px);
+      background: var(--ink); color: var(--bg0); padding: 10px 16px; border-radius: 999px;
+      font-size: 0.85rem; opacity: 0; pointer-events: none; transition: .25s ease; z-index: 40;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 980px) {
+      #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto 1fr auto auto;
+        height: 100dvh;
+      }
+      .mobile-tabs { display: flex; }
+      .panel.left, .panel.right { display: none; max-height: 38vh; }
+      .panel.left.show, .panel.right.show { display: flex; grid-row: 3; }
+      .stage-wrap { grid-row: 3; min-height: 48vh; }
+      .stage-wrap.hide { display: none; }
+      header.top { flex-wrap: wrap; }
+      .search-wrap { max-width: none; width: 100%; order: 3; margin-left: 0; }
+      .search-wrap input { font-size: 0.84rem; }
+      .hint { display: none; }
+      .legend { max-width: 92%; }
+      .legend span { padding: 4px 8px; font-size: 0.65rem; }
+      .chat-log { max-height: 88px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">智枢<small>AGENT COMMAND</small></div>
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="搜索智能体 / 任务 / 部门…" autocomplete="off" />
+      </div>
+      <div class="toolbar">
+        <button class="icon" id="btnZoomIn" title="放大">＋</button>
+        <button class="icon" id="btnZoomOut" title="缩小">－</button>
+        <button class="icon" id="btnResetCam" title="重置镜头">◎</button>
+        <button class="chip" id="btnTheme" type="button">深色</button>
+      </div>
+    </header>
+
+    <div class="mobile-tabs">
+      <button class="chip active" data-tab="stage">楼宇</button>
+      <button class="chip" data-tab="left">导航</button>
+      <button class="chip" data-tab="right">详情</button>
+    </div>
+
+    <aside class="panel left" id="leftPanel">
+      <h2>指挥面板</h2>
+      <div class="panel-scroll">
+        <div class="section">
+          <div class="section-label">楼层导航</div>
+          <div class="floor-nav" id="floorNav"></div>
+        </div>
+        <div class="section">
+          <div class="section-label">等待事项</div>
+          <div id="waitingList"></div>
+        </div>
+        <div class="section">
+          <div class="section-label">定时任务</div>
+          <div id="scheduleList"></div>
+        </div>
+        <div class="section">
+          <div class="section-label">今日成果</div>
+          <div id="achievements"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="stage-wrap" id="stageWrap">
+      <canvas id="scene"></canvas>
+      <div class="legend" id="legend"></div>
+      <div class="hud">
+        <span id="hudStats"></span>
+        <span>滚轮缩放 · 拖拽平移 · 点击楼层聚焦</span>
+      </div>
+    </main>
+
+    <aside class="panel right" id="rightPanel">
+      <h2>智能体详情</h2>
+      <div class="panel-scroll" id="detailPane">
+        <div class="detail-empty">点击场景中的机器人，或从左侧等待事项选择，查看任务进度、费用与操作日志。</div>
+      </div>
+    </aside>
+
+    <footer class="chat-bar">
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-input">
+        <span class="hint">批准 / 跳过 / 回复 / 修复 / 状态 / 花费 / 故障</span>
+        <input id="chatInput" type="text" placeholder="查询状态、花费、故障，或执行：批准 小青 / 修复 字节 …" />
+        <button id="chatSend" type="button">发送</button>
+      </div>
+    </footer>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  /**
+   * Cursor Cloud Agents API 适配草图（默认不启用）
+   * 文档: https://cursor.com/docs/cloud-agent/api/endpoints
+   * 认证: Bearer 或 Basic(API_KEY:) — 切勿把密钥写进前端，经后端代理。
+   */
+  const CursorCloudApi = {
+    base: "https://api.cursor.com",
+    /** @param {string} token 由后端注入，切勿硬编码 */
+    headers(token, json = true) {
+      const h = { Authorization: `Bearer ${token}` };
+      if (json) h["Content-Type"] = "application/json";
+      return h;
+    },
+    listAgents(token, { limit = 20, cursor, includeArchived = false } = {}) {
+      const q = new URLSearchParams({ limit: String(limit), includeArchived: String(includeArchived) });
+      if (cursor) q.set("cursor", cursor);
+      return fetch(`${this.base}/v1/agents?${q}`, { headers: this.headers(token, false) });
+    },
+    getAgent(token, id) {
+      return fetch(`${this.base}/v1/agents/${id}`, { headers: this.headers(token, false) });
+    },
+    listRuns(token, id, { limit = 20, cursor } = {}) {
+      const q = new URLSearchParams({ limit: String(limit) });
+      if (cursor) q.set("cursor", cursor);
+      return fetch(`${this.base}/v1/agents/${id}/runs?${q}`, { headers: this.headers(token, false) });
+    },
+    getRun(token, id, runId) {
+      return fetch(`${this.base}/v1/agents/${id}/runs/${runId}`, { headers: this.headers(token, false) });
+    },
+    getUsage(token, id, runId) {
+      const q = runId ? `?runId=${encodeURIComponent(runId)}` : "";
+      return fetch(`${this.base}/v1/agents/${id}/usage${q}`, { headers: this.headers(token, false) });
+    },
+    /** 历史：优先 SSE；遗留 GET /v0/agents/{id}/conversation */
+    streamAgent(token, id, lastEventId) {
+      const h = { ...this.headers(token, false), Accept: "text/event-stream" };
+      if (lastEventId) h["Last-Event-ID"] = lastEventId;
+      return fetch(`${this.base}/v1/agents/${id}/stream`, { headers: h });
+    },
+    sendFollowUp(token, id, text) {
+      return fetch(`${this.base}/v1/agents/${id}/runs`, {
+        method: "POST",
+        headers: this.headers(token),
+        body: JSON.stringify({ prompt: { text } }),
+      });
+    },
+    steer(token, id, text) {
+      return fetch(`${this.base}/v1/agents/${id}/runs`, {
+        method: "POST",
+        headers: this.headers(token),
+        body: JSON.stringify({ prompt: { text }, delivery: "steer" }),
+      });
+    },
+    cancelRun(token, id, runId) {
+      return fetch(`${this.base}/v1/agents/${id}/runs/${runId}/cancel`, {
+        method: "POST",
+        headers: this.headers(token, false),
+      });
+    },
+  };
+
+  const DATA_MODE = "local"; // 仅本地状态引擎；不创建任务、不改远端
+
+  const DEPARTMENTS = [
+    { id: "ops", name: "运维部", color: "#2a9d8f", floor: 0 },
+    { id: "research", name: "调研部", color: "#457b9d", floor: 1 },
+    { id: "content", name: "内容部", color: "#e76f51", floor: 2 },
+    { id: "creative", name: "创意工作室", color: "#2d6a4f", floor: 3 },
+    { id: "code", name: "代码部", color: "#118ab2", floor: 4 },
+    { id: "hq", name: "总部", color: "#f4a261", floor: 5 },
+  ];
+
+  const STATUS = {
+    working: { key: "working", label: "工作中", color: "#1f9d5c", badge: "ok" },
+    waiting: { key: "waiting", label: "等待人工", color: "#d4a017", badge: "wait" },
+    stuck: { key: "stuck", label: "卡住", color: "#d64545", badge: "err" },
+    resting: { key: "resting", label: "休息", color: "#7a8a94", badge: "idle" },
+  };
+
+  const SEED = [
+    { id: "a01", name: "哨兵", dept: "ops", color: "#2a9d8f", task: "巡检构建管道", status: "working", progress: 62, elapsedMin: 48, cost: 1.28, activity: "work" },
+    { id: "a02", name: "扳手", dept: "ops", color: "#1b7f74", task: "修复依赖冲突", status: "working", progress: 35, elapsedMin: 22, cost: 0.84, activity: "work", canRepair: true },
+    { id: "a03", name: "守夜", dept: "ops", color: "#3dbaad", task: "待命值守", status: "resting", progress: 100, elapsedMin: 5, cost: 0.12, activity: "rest" },
+    { id: "a04", name: "探针", dept: "research", color: "#457b9d", task: "竞品功能矩阵", status: "working", progress: 71, elapsedMin: 95, cost: 2.41, activity: "work" },
+    { id: "a05", name: "雷达", dept: "research", color: "#2d6a8a", task: "用户访谈纪要", status: "waiting", progress: 44, elapsedMin: 60, cost: 1.55, activity: "ask", question: "访谈录音是否可公开引用？" },
+    { id: "a06", name: "透镜", dept: "research", color: "#5c97b8", task: "市场规模估算", status: "working", progress: 28, elapsedMin: 33, cost: 0.96, activity: "coffee" },
+    { id: "a07", name: "墨池", dept: "content", color: "#e76f51", task: "发布说明撰写", status: "working", progress: 80, elapsedMin: 40, cost: 1.12, activity: "work" },
+    { id: "a08", name: "书签", dept: "content", color: "#d45d3c", task: "FAQ 改版", status: "stuck", progress: 51, elapsedMin: 70, cost: 1.88, activity: "error", fault: "源文档链接 404", suggestion: "更新文档库路径或跳过失效章节" },
+    { id: "a09", name: "铅字", dept: "content", color: "#f08a70", task: "周报汇编", status: "waiting", progress: 66, elapsedMin: 25, cost: 0.72, activity: "ask", question: "是否纳入未合并分支成果？" },
+    { id: "a10", name: "调色", dept: "creative", color: "#2d6a4f", task: "品牌动效草案", status: "working", progress: 39, elapsedMin: 55, cost: 1.64, activity: "work" },
+    { id: "a11", name: "胶片", dept: "creative", color: "#40916c", task: "楼宇氛围贴图", status: "resting", progress: 100, elapsedMin: 12, cost: 0.45, activity: "rest" },
+    { id: "a12", name: "折纸", dept: "creative", color: "#52b788", task: "图标线稿统一", status: "working", progress: 57, elapsedMin: 31, cost: 0.91, activity: "elevator" },
+    { id: "a13", name: "字节", dept: "code", color: "#118ab2", task: "状态引擎同步", status: "working", progress: 88, elapsedMin: 110, cost: 3.02, activity: "work" },
+    { id: "a14", name: "栈影", dept: "code", color: "#0b6e8f", task: "面板响应式重构", status: "stuck", progress: 42, elapsedMin: 78, cost: 2.15, activity: "error", fault: "触控拖拽与点击冲突", suggestion: "区分指针位移阈值后分发事件" },
+    { id: "a15", name: "递归", dept: "code", color: "#48cae4", task: "聊天指令解析", status: "working", progress: 73, elapsedMin: 46, cost: 1.37, activity: "work" },
+    { id: "a16", name: "补丁", dept: "code", color: "#0077b6", task: "Canvas 命中测试", status: "waiting", progress: 60, elapsedMin: 38, cost: 1.05, activity: "ask", question: "是否启用楼层整体点击优先？" },
+    { id: "a17", name: "枢纽", dept: "hq", color: "#f4a261", task: "跨部门进度汇总", status: "working", progress: 54, elapsedMin: 20, cost: 0.88, activity: "work" },
+    { id: "a18", name: "舵手", dept: "hq", color: "#e9c46a", task: "优先级排程", status: "working", progress: 47, elapsedMin: 64, cost: 1.76, activity: "coffee" },
+    { id: "a19", name: "灯塔", dept: "hq", color: "#f77f00", task: "风险看板刷新", status: "resting", progress: 100, elapsedMin: 8, cost: 0.22, activity: "rest" },
+    { id: "a20", name: "罗盘", dept: "hq", color: "#fcbf49", task: "资源配额审核", status: "waiting", progress: 30, elapsedMin: 15, cost: 0.58, activity: "ask", question: "创意工作室是否可临时扩容 2 席？" },
+  ];
+
+  const SCHEDULES = [
+    { id: "s1", title: "凌晨依赖安全扫描", time: "02:00", owner: "哨兵" },
+    { id: "s2", title: "午间成果简报", time: "12:30", owner: "枢纽" },
+    { id: "s3", title: "傍晚日志归档", time: "18:00", owner: "守夜" },
+    { id: "s4", title: "竞品周更抓取", time: "21:00", owner: "探针" },
+  ];
+
+  function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  class StateEngine {
+    constructor(seed) {
+      this.agents = deepClone(seed);
+      this.logs = {};
+      this.achievements = [
+        { id: "g1", text: "内容部完成发布说明初稿", at: Date.now() - 3600000 },
+        { id: "g2", text: "代码部合并状态同步模块", at: Date.now() - 7200000 },
+        { id: "g3", text: "运维部清除夜间告警队列", at: Date.now() - 10800000 },
+      ];
+      this.listeners = new Set();
+      this.selectedId = null;
+      this.filter = "";
+      this.focusedFloor = null;
+      this.repairAnim = null;
+      this.agents.forEach(a => {
+        this.logs[a.id] = [
+          { t: Date.now() - 600000, text: `接入楼层「${this.deptName(a.dept)}」` },
+          { t: Date.now() - 300000, text: `领取任务：${a.task}` },
+        ];
+        a.desk = Math.random();
+        a.phase = Math.random() * Math.PI * 2;
+        a.elevT = 0;
+      });
+      this._tick = 0;
+      this.timer = setInterval(() => this.tick(), 1000);
+    }
+    deptName(id) { return DEPARTMENTS.find(d => d.id === id)?.name || id; }
+    subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+    emit(reason = "update") { this.listeners.forEach(fn => fn(reason)); }
+    get(id) { return this.agents.find(a => a.id === id); }
+    findByName(name) {
+      const n = String(name || "").trim();
+      return this.agents.find(a => a.name === n || a.id === n);
+    }
+    filtered() {
+      const q = this.filter.trim().toLowerCase();
+      if (!q) return this.agents;
+      return this.agents.filter(a =>
+        a.name.toLowerCase().includes(q) ||
+        a.task.toLowerCase().includes(q) ||
+        this.deptName(a.dept).toLowerCase().includes(q) ||
+        STATUS[a.status].label.includes(q)
+      );
+    }
+    waiting() { return this.agents.filter(a => a.status === "waiting"); }
+    stuck() { return this.agents.filter(a => a.status === "stuck"); }
+    totals() {
+      const list = this.filtered();
+      const by = { working: 0, waiting: 0, stuck: 0, resting: 0 };
+      let cost = 0;
+      list.forEach(a => { by[a.status]++; cost += a.cost; });
+      return { ...by, cost, count: list.length };
+    }
+    select(id) { this.selectedId = id; this.emit("select"); }
+    setFilter(q) { this.filter = q; this.emit("filter"); }
+    focusFloor(floor) {
+      this.focusedFloor = this.focusedFloor === floor ? null : floor;
+      this.emit("focus");
+    }
+    pushLog(id, text) {
+      if (!this.logs[id]) this.logs[id] = [];
+      this.logs[id].unshift({ t: Date.now(), text });
+      if (this.logs[id].length > 40) this.logs[id].length = 40;
+    }
+    approve(id) {
+      const a = this.get(id); if (!a) return { ok: false, msg: "未找到智能体" };
+      if (a.status !== "waiting") return { ok: false, msg: `${a.name} 当前无需批准` };
+      a.status = "working"; a.activity = "work"; a.question = null;
+      a.progress = Math.min(99, a.progress + 8);
+      this.pushLog(id, "人工批准，继续执行");
+      this.emit("action");
+      return { ok: true, msg: `已批准「${a.name}」继续任务` };
+    }
+    skip(id) {
+      const a = this.get(id); if (!a) return { ok: false, msg: "未找到智能体" };
+      if (a.status !== "waiting" && a.status !== "stuck") return { ok: false, msg: `${a.name} 无可跳过事项` };
+      a.status = "working"; a.activity = "work"; a.question = null; a.fault = null; a.suggestion = null;
+      a.progress = Math.min(100, a.progress + 12);
+      this.pushLog(id, "已跳过阻塞步骤");
+      if (a.progress >= 100) this.complete(a);
+      this.emit("action");
+      return { ok: true, msg: `已为「${a.name}」跳过当前步骤` };
+    }
+    reply(id, text) {
+      const a = this.get(id); if (!a) return { ok: false, msg: "未找到智能体" };
+      if (!text) return { ok: false, msg: "请提供回复内容" };
+      a.status = "working"; a.activity = "work"; a.question = null;
+      this.pushLog(id, `人工回复：${text}`);
+      a.progress = Math.min(99, a.progress + 5);
+      this.emit("action");
+      return { ok: true, msg: `已向「${a.name}」发送回复` };
+    }
+    fix(id) {
+      const a = this.get(id); if (!a) return { ok: false, msg: "未找到智能体" };
+      if (a.status !== "stuck") return { ok: false, msg: `${a.name} 当前未卡住` };
+      const tech = this.agents.find(x => x.dept === "ops" && x.canRepair) || this.agents.find(x => x.dept === "ops");
+      a.status = "working";
+      a.activity = "work";
+      const fault = a.fault;
+      a.fault = null; a.suggestion = null;
+      a.progress = Math.min(99, a.progress + 15);
+      this.pushLog(id, `运维介入修复：${fault || "未知故障"}`);
+      if (tech) {
+        tech.activity = "repair";
+        tech.status = "working";
+        this.repairAnim = { techId: tech.id, targetId: id, until: Date.now() + 2800 };
+        this.pushLog(tech.id, `前往修复「${a.name}」`);
+      }
+      this.emit("action");
+      return { ok: true, msg: `「扳手」正在修复「${a.name}」` };
+    }
+    complete(a) {
+      a.status = "resting"; a.activity = "rest"; a.progress = 100;
+      this.achievements.unshift({ id: "g" + Date.now(), text: `${a.name} 完成「${a.task}」`, at: Date.now() });
+      this.pushLog(a.id, "任务完成，进入休息");
+    }
+    tick() {
+      this._tick++;
+      this.agents.forEach(a => {
+        a.phase += 0.15;
+        a.elapsedMin += 1 / 60;
+        if (a.status === "working") {
+          a.cost += 0.008 + Math.random() * 0.01;
+          if (a.activity === "work") a.progress = Math.min(99.5, a.progress + Math.random() * 0.9);
+          if (a.progress >= 99.5 && Math.random() < 0.08) this.complete(a);
+        }
+        if (this.repairAnim && Date.now() > this.repairAnim.until) {
+          const tech = this.get(this.repairAnim.techId);
+          if (tech && tech.activity === "repair") tech.activity = "work";
+          this.repairAnim = null;
+        }
+        if (a.activity === "elevator") {
+          a.elevT = (a.elevT || 0) + 0.04;
+          if (a.elevT > 1) { a.elevT = 0; a.activity = "work"; }
+        } else if (a.status === "working" && Math.random() < 0.012) {
+          const pool = ["work", "coffee", "elevator", "work", "work"];
+          a.activity = pool[(Math.random() * pool.length) | 0];
+        } else if (a.status === "resting") {
+          a.activity = "rest";
+          if (Math.random() < 0.01) {
+            a.status = "working"; a.activity = "work"; a.progress = 5;
+            a.task = a.task.replace(/（续）$/, "") + "（续）";
+            this.pushLog(a.id, "休息结束，领取后续任务");
+          }
+        } else if (a.status === "waiting") a.activity = "ask";
+        else if (a.status === "stuck") a.activity = "error";
+
+        if (a.status === "working" && Math.random() < 0.004) {
+          a.status = "waiting"; a.activity = "ask";
+          a.question = a.question || "需要确认下一步优先级，是否继续？";
+          this.pushLog(a.id, "请求人工确认");
+        }
+        if (a.status === "working" && Math.random() < 0.0025) {
+          a.status = "stuck"; a.activity = "error";
+          a.fault = a.fault || "外部服务超时";
+          a.suggestion = a.suggestion || "重试请求或切换备用端点";
+          this.pushLog(a.id, `卡住：${a.fault}`);
+        }
+      });
+      if (this._tick % 2 === 0) this.emit("tick");
+    }
+  }
+
+  const engine = new StateEngine(SEED);
+
+  /* ---------- UI helpers ---------- */
+  const $ = (s) => document.querySelector(s);
+  const toast = (msg) => {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+  };
+  function fmtMoney(n) { return "¥" + n.toFixed(2); }
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" });
+  }
+
+  function renderLegend() {
+    $("#legend").innerHTML = Object.values(STATUS).map(s =>
+      `<span><i style="background:${s.color}"></i>${s.label}</span>`
+    ).join("");
+  }
+
+  function renderLeft() {
+    const nav = $("#floorNav");
+    nav.innerHTML = DEPARTMENTS.map(d => {
+      const count = engine.agents.filter(a => a.dept === d.id).length;
+      const active = engine.focusedFloor === d.floor ? "active" : "";
+      return `<button class="${active}" data-floor="${d.floor}"><span>${d.floor + 1}F · ${d.name}</span><span class="meta">${count} 席</span></button>`;
+    }).reverse().join("");
+    nav.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => engine.focusFloor(Number(btn.dataset.floor));
+    });
+
+    const waiting = engine.waiting();
+    $("#waitingList").innerHTML = waiting.length ? waiting.map(a =>
+      `<button class="list-item" data-id="${a.id}"><span>${a.name}<div class="meta">${a.question || a.task}</div></span><span class="badge wait">等待</span></button>`
+    ).join("") : `<div class="meta" style="padding:8px">暂无等待事项</div>`;
+    $("#waitingList").querySelectorAll("[data-id]").forEach(el => {
+      el.onclick = () => { engine.select(el.dataset.id); showMobile("right"); };
+    });
+
+    $("#scheduleList").innerHTML = SCHEDULES.map(s =>
+      `<div class="list-item" style="cursor:default"><span>${s.title}<div class="meta">${s.owner}</div></span><span class="meta">${s.time}</span></div>`
+    ).join("");
+
+    $("#achievements").innerHTML = engine.achievements.slice(0, 6).map(g =>
+      `<div class="list-item" style="cursor:default"><span>${g.text}<div class="meta">${fmtTime(g.at)}</div></span></div>`
+    ).join("");
+  }
+
+  function renderDetail() {
+    const pane = $("#detailPane");
+    const a = engine.get(engine.selectedId);
+    if (!a) {
+      pane.innerHTML = `<div class="detail-empty">点击场景中的机器人，或从左侧等待事项选择，查看任务进度、费用与操作日志。</div>`;
+      return;
+    }
+    const st = STATUS[a.status];
+    const dept = DEPARTMENTS.find(d => d.id === a.dept);
+    pane.innerHTML = `
+      <div class="agent-head">
+        <div class="swatch" style="background:${a.color}"></div>
+        <div>
+          <h3>${a.name}</h3>
+          <p>${dept.name} · <span class="badge ${st.badge}">${st.label}</span></p>
+        </div>
+      </div>
+      <div class="kv">
+        <span>任务</span><span>${a.task}</span>
+        <span>进度</span><span>${a.progress.toFixed(0)}%</span>
+        <span>耗时</span><span>${a.elapsedMin.toFixed(0)} 分钟</span>
+        <span>费用</span><span>${fmtMoney(a.cost)}</span>
+        <span>行为</span><span>${activityLabel(a.activity)}</span>
+      </div>
+      <div class="progress"><i style="width:${a.progress}%"></i></div>
+      ${a.question ? `<p style="font-size:0.86rem;margin:0 0 8px">提问：${a.question}</p>` : ""}
+      ${a.fault ? `<p style="font-size:0.86rem;margin:0 0 4px;color:var(--err)">原因：${a.fault}</p><p style="font-size:0.8rem;color:var(--ink-soft);margin:0 0 8px">建议：${a.suggestion || "—"}</p>` : ""}
+      <div class="actions">
+        <button class="primary" data-act="approve">批准</button>
+        <button data-act="skip">跳过</button>
+        <button class="warn" data-act="reply">回复</button>
+        <button class="danger" data-act="fix">修复</button>
+      </div>
+      <div class="reply-box" style="margin-bottom:10px;display:none" id="replyBox">
+        <input id="replyInput" placeholder="输入回复内容…" />
+      </div>
+      <div class="section-label">操作日志</div>
+      <div class="log">${(engine.logs[a.id] || []).map(l => `<div>${fmtTime(l.t)} · ${l.text}</div>`).join("")}</div>
+    `;
+    pane.querySelectorAll("[data-act]").forEach(btn => {
+      btn.onclick = () => {
+        const act = btn.dataset.act;
+        if (act === "reply") {
+          const box = $("#replyBox");
+          box.style.display = box.style.display === "none" ? "block" : "none";
+          $("#replyInput").onkeydown = (e) => {
+            if (e.key === "Enter") {
+              const r = engine.reply(a.id, e.target.value.trim());
+              chatBot(r.msg); toast(r.msg); e.target.value = "";
+            }
+          };
+          return;
+        }
+        const map = { approve: engine.approve, skip: engine.skip, fix: engine.fix };
+        const r = map[act].call(engine, a.id);
+        chatBot(r.msg); toast(r.msg);
+      };
+    });
+  }
+
+  function activityLabel(act) {
+    return ({ work: "工位作业", coffee: "喝咖啡", elevator: "搭乘电梯", rest: "休息", ask: "提问中", error: "报错中", repair: "维修中" })[act] || act;
+  }
+
+  function renderHud() {
+    const t = engine.totals();
+    $("#hudStats").textContent = `${t.count} 席 · 工作 ${t.working} · 等待 ${t.waiting} · 卡住 ${t.stuck} · 花费 ${fmtMoney(t.cost)}`;
+  }
+
+  /* ---------- Chat ---------- */
+  function chatUser(text) {
+    const el = document.createElement("div");
+    el.innerHTML = `<span class="user">你</span> · ${escapeHtml(text)}`;
+    $("#chatLog").appendChild(el);
+    $("#chatLog").scrollTop = 99999;
+  }
+  function chatBot(text) {
+    const el = document.createElement("div");
+    el.innerHTML = `<span class="bot">智枢</span> · ${escapeHtml(text)}`;
+    $("#chatLog").appendChild(el);
+    $("#chatLog").scrollTop = 99999;
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+  }
+
+  function handleChat(raw) {
+    const text = raw.trim();
+    if (!text) return;
+    chatUser(text);
+    const lower = text.toLowerCase();
+
+    const cmd = text.match(/^(批准|跳过|回复|修复)\s+(.+)$/);
+    if (cmd) {
+      const [, action, rest] = cmd;
+      if (action === "回复") {
+        const m = rest.match(/^(\S+)\s+(.+)$/);
+        if (!m) { chatBot("格式：回复 名称 内容"); return; }
+        const agent = engine.findByName(m[1]);
+        if (!agent) { chatBot(`未找到「${m[1]}」`); return; }
+        const r = engine.reply(agent.id, m[2]);
+        chatBot(r.msg); engine.select(agent.id); return;
+      }
+      const agent = engine.findByName(rest.trim());
+      if (!agent) { chatBot(`未找到「${rest.trim()}」`); return; }
+      const fn = { "批准": "approve", "跳过": "skip", "修复": "fix" }[action];
+      const r = engine[fn](agent.id);
+      chatBot(r.msg); engine.select(agent.id); return;
+    }
+
+    if (/状态|概况|总览/.test(text)) {
+      const t = engine.totals();
+      chatBot(`当前可见 ${t.count} 个智能体：工作中 ${t.working}，等待人工 ${t.waiting}，卡住 ${t.stuck}，休息 ${t.resting}。合计花费 ${fmtMoney(t.cost)}。`);
+      return;
+    }
+    if (/花费|费用|成本/.test(text)) {
+      const top = [...engine.agents].sort((a,b) => b.cost - a.cost).slice(0, 5)
+        .map(a => `${a.name} ${fmtMoney(a.cost)}`).join("；");
+      chatBot(`总花费 ${fmtMoney(engine.totals().cost)}。前列：${top}`);
+      return;
+    }
+    if (/故障|卡住|报错/.test(text)) {
+      const list = engine.stuck();
+      if (!list.length) { chatBot("当前没有卡住的智能体。"); return; }
+      chatBot(list.map(a => `${a.name}：${a.fault || "未知"}（建议：${a.suggestion || "—"}）`).join(" ｜ "));
+      return;
+    }
+    if (/等待/.test(text)) {
+      const list = engine.waiting();
+      chatBot(list.length ? list.map(a => `${a.name}：${a.question || a.task}`).join(" ｜ ") : "暂无等待事项。");
+      return;
+    }
+
+    const byName = engine.findByName(text);
+    if (byName) {
+      engine.select(byName.id);
+      const st = STATUS[byName.status];
+      chatBot(`${byName.name}（${engine.deptName(byName.dept)}）状态 ${st.label}，任务「${byName.task}」，进度 ${byName.progress.toFixed(0)}%，花费 ${fmtMoney(byName.cost)}。`);
+      return;
+    }
+
+    chatBot("可查询「状态 / 花费 / 故障 / 等待」，或执行「批准 名称」「跳过 名称」「修复 名称」「回复 名称 内容」。");
+  }
+
+  /* ---------- Canvas isometric scene ---------- */
+  const canvas = $("#scene");
+  const ctx = canvas.getContext("2d");
+  const cam = { x: 0, y: 56, scale: 0.82, targetScale: 0.82, focusY: 0 };
+  let dragging = false, lastPtr = null, hitRegions = [];
+
+  function fitCamera() {
+    const w = canvas.clientWidth || 800;
+    const h = canvas.clientHeight || 600;
+    // Include roof label clearance + ground plane + focus lift headroom
+    const buildingH = DEPARTMENTS.length * FLOOR_H + 120 + FLOOR_D * 0.55;
+    const buildingW = FLOOR_W + FLOOR_D + 40;
+    const scale = Math.min((w * 0.7) / buildingW, (h * 0.62) / buildingH, 1.05);
+    cam.targetScale = Math.max(0.4, scale);
+    cam.scale = cam.targetScale;
+    cam.x = 8;
+    // Push scene downward so 6F label clears the top edge / legend
+    cam.y = Math.max(48, h * 0.14);
+    cam.focusY = 0;
+  }
+
+  const FLOOR_H = 58;
+  const FLOOR_W = 200;
+  const FLOOR_D = 120;
+
+  function iso(x, y, z) {
+    const ix = (x - z) * Math.cos(Math.PI / 6);
+    const iy = y + (x + z) * Math.sin(Math.PI / 6);
+    return { x: ix, y: iy };
+  }
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(r.width * dpr);
+    canvas.height = Math.floor(r.height * dpr);
+    canvas.style.width = r.width + "px";
+    canvas.style.height = r.height + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fitCamera();
+  }
+
+  function themeColors() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    return {
+      dark,
+      glassTop: dark ? "rgba(90,150,170,0.28)" : "rgba(190,230,240,0.45)",
+      glassSide: dark ? "rgba(40,80,100,0.45)" : "rgba(140,190,210,0.4)",
+      glassFront: dark ? "rgba(55,110,130,0.38)" : "rgba(160,210,225,0.42)",
+      frame: dark ? "rgba(200,230,240,0.35)" : "rgba(40,70,85,0.35)",
+      floor: dark ? "rgba(30,50,60,0.85)" : "rgba(245,250,252,0.9)",
+      elev: dark ? "rgba(20,30,36,0.9)" : "rgba(60,80,90,0.85)",
+      ground: dark ? "#0c1418" : "#c9dae4",
+    };
+  }
+
+  function drawFloor(dept, yBase, alpha, lift) {
+    const c = themeColors();
+    const w = FLOOR_W, d = FLOOR_D, h = 46;
+    const y = yBase - lift;
+    const corners = [
+      iso(-w/2, y, -d/2),
+      iso(w/2, y, -d/2),
+      iso(w/2, y, d/2),
+      iso(-w/2, y, d/2),
+    ];
+    const top = corners.map(p => iso(0, -h, 0)).map((_, i) => {
+      const src = [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]][i];
+      return iso(src[0], y - h, src[1]);
+    });
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // left face
+    ctx.beginPath();
+    ctx.moveTo(corners[3].x, corners[3].y);
+    ctx.lineTo(corners[0].x, corners[0].y);
+    ctx.lineTo(top[0].x, top[0].y);
+    ctx.lineTo(top[3].x, top[3].y);
+    ctx.closePath();
+    ctx.fillStyle = c.glassSide;
+    ctx.fill();
+    ctx.strokeStyle = c.frame; ctx.lineWidth = 1; ctx.stroke();
+
+    // right / front-ish
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    ctx.lineTo(corners[1].x, corners[1].y);
+    ctx.lineTo(top[1].x, top[1].y);
+    ctx.lineTo(top[0].x, top[0].y);
+    ctx.closePath();
+    ctx.fillStyle = c.glassFront;
+    ctx.fill();
+    ctx.stroke();
+
+    // top slab
+    ctx.beginPath();
+    top.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.closePath();
+    const g = ctx.createLinearGradient(top[0].x, top[0].y, top[2].x, top[2].y);
+    g.addColorStop(0, c.glassTop);
+    g.addColorStop(1, dept.color + "55");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.stroke();
+
+    // floor plate
+    ctx.beginPath();
+    corners.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.closePath();
+    ctx.fillStyle = c.floor;
+    ctx.fill();
+
+    // accent strip
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    ctx.lineTo(corners[1].x, corners[1].y);
+    ctx.strokeStyle = dept.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // label on left wing (avoids topping out of canvas)
+    const label = iso(-w/2 - 18, y - h * 0.62, -8);
+    ctx.fillStyle = document.documentElement.getAttribute("data-theme") === "dark" ? "#d7e8ef" : "#1a2b36";
+    ctx.font = "600 11px 'Noto Sans SC', sans-serif";
+    ctx.textAlign = "right";
+    ctx.globalAlpha = alpha * 0.95;
+    ctx.fillText(`${dept.floor + 1}F ${dept.name}`, label.x, label.y);
+    ctx.globalAlpha = alpha;
+
+    // desks
+    const agents = engine.agents.filter(a => a.dept === dept.id);
+    agents.forEach((a, i) => {
+      const n = agents.length;
+      const col = i % Math.min(4, n);
+      const row = (i / Math.min(4, n)) | 0;
+      const dx = -w/2 + 40 + col * 45 + a.desk * 6;
+      const dz = -d/2 + 35 + row * 38;
+      let ay = y - 2;
+      let ax = dx, az = dz;
+      if (a.activity === "elevator") {
+        ax = 0; az = d/2 - 18;
+        ay = y - a.elevT * (FLOOR_H * 0.85);
+      } else if (a.activity === "coffee") {
+        ax = w/2 - 36; az = -10;
+      } else if (a.activity === "rest") {
+        ax = dx + 8; az = dz + 6;
+      }
+      if (engine.repairAnim && engine.repairAnim.techId === a.id) {
+        const target = engine.get(engine.repairAnim.targetId);
+        if (target) {
+          const td = DEPARTMENTS.find(d => d.id === target.dept);
+          const ty = -td.floor * FLOOR_H;
+          ay = y + (ty - yBase) * 0.35;
+        }
+      }
+      drawRobot(ax, ay, az, a);
+      // desk
+      if (a.activity === "work" || a.activity === "ask" || a.activity === "error") {
+        const d0 = iso(dx - 10, y, dz - 8);
+        const d1 = iso(dx + 14, y, dz - 8);
+        const d2 = iso(dx + 14, y, dz + 8);
+        const d3 = iso(dx - 10, y, dz + 8);
+        ctx.beginPath();
+        ctx.moveTo(d0.x, d0.y); ctx.lineTo(d1.x, d1.y); ctx.lineTo(d2.x, d2.y); ctx.lineTo(d3.x, d3.y);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(80,100,110,0.35)";
+        ctx.fill();
+      }
+    });
+
+    // elevator shaft mark
+    const e0 = iso(-12, y - h, d/2 - 16);
+    const e1 = iso(12, y - h, d/2 - 16);
+    const e2 = iso(12, y, d/2 - 16);
+    const e3 = iso(-12, y, d/2 - 16);
+    ctx.beginPath();
+    ctx.moveTo(e0.x, e0.y); ctx.lineTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y);
+    ctx.closePath();
+    ctx.fillStyle = c.elev;
+    ctx.globalAlpha = alpha * 0.7;
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+
+    // hit region for floor
+    const cx = (corners[0].x + corners[2].x) / 2;
+    const cy = (corners[0].y + top[1].y) / 2;
+    hitRegions.push({ type: "floor", floor: dept.floor, x: cx, y: cy, r: 70 });
+
+    ctx.restore();
+  }
+
+  function drawRobot(x, y, z, agent) {
+    const p = iso(x, y, z);
+    const st = STATUS[agent.status];
+    const bob = Math.sin(agent.phase) * (agent.activity === "rest" ? 0.4 : 1.6);
+    const s = 1;
+    ctx.save();
+    ctx.translate(p.x, p.y - 18 + bob);
+
+    // shadow
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fill();
+
+    // legs
+    ctx.strokeStyle = agent.color;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    const leg = Math.sin(agent.phase * 2) * (agent.activity === "elevator" || agent.activity === "coffee" ? 2 : 0);
+    ctx.beginPath(); ctx.moveTo(-3, 8); ctx.lineTo(-3 + leg, 15); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, 8); ctx.lineTo(3 - leg, 15); ctx.stroke();
+
+    // body
+    ctx.fillStyle = agent.color;
+    roundRect(-7, -2, 14, 12, 4);
+    ctx.fill();
+
+    // head capsule
+    ctx.fillStyle = "#1c2430";
+    roundRect(-9, -18, 18, 16, 8);
+    ctx.fill();
+
+    // eyes white slash
+    ctx.strokeStyle = "#f5f7fa";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    const blink = (Math.sin(agent.phase * 0.5) > 0.92) ? 0.2 : 1;
+    ctx.beginPath(); ctx.moveTo(-5, -11); ctx.lineTo(-2, -11 - 2 * blink); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(2, -11); ctx.lineTo(5, -11 - 2 * blink); ctx.stroke();
+
+    // status ring
+    ctx.beginPath();
+    ctx.arc(0, -20, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = st.color;
+    ctx.fill();
+
+    // speech / error bubble
+    if (agent.activity === "ask" || agent.activity === "error") {
+      ctx.fillStyle = agent.activity === "error" ? "#d64545" : "#d4a017";
+      roundRect(8, -28, 16, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(agent.activity === "error" ? "!" : "?", 16, -19);
+    }
+
+    // coffee cup
+    if (agent.activity === "coffee") {
+      ctx.fillStyle = "#fff";
+      roundRect(8, 0, 6, 7, 1);
+      ctx.fill();
+      ctx.strokeStyle = "#c45c26";
+      ctx.stroke();
+    }
+
+    // wrench for repair
+    if (agent.activity === "repair") {
+      ctx.strokeStyle = "#f4a261";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(16, -14); ctx.stroke();
+    }
+
+    hitRegions.push({ type: "agent", id: agent.id, x: p.x, y: p.y - 18, r: 16 });
+    // name
+    if (engine.selectedId === agent.id || (engine.filter && agent.name.includes(engine.filter))) {
+      ctx.fillStyle = document.documentElement.getAttribute("data-theme") === "dark" ? "#e8f2f6" : "#1a2b36";
+      ctx.font = "600 10px 'Noto Sans SC', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(agent.name, 0, -26);
+    }
+
+    // filter dim handled outside; mark invisible if filtered out
+    ctx.restore();
+    return p;
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawScene(ts) {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    hitRegions = [];
+
+    const c = themeColors();
+    // atmospheric ground plane
+    const g0 = iso(-400, 40, -400), g1 = iso(400, 40, -400), g2 = iso(400, 40, 400), g3 = iso(-400, 40, 400);
+    ctx.save();
+    ctx.translate(w / 2 + cam.x, h / 2 + cam.y + cam.focusY);
+    ctx.scale(cam.scale, cam.scale);
+
+    ctx.beginPath();
+    ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.lineTo(g2.x, g2.y); ctx.lineTo(g3.x, g3.y);
+    ctx.closePath();
+    ctx.fillStyle = c.ground;
+    ctx.globalAlpha = 0.55;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // soft vignette circles
+    for (let i = 0; i < 3; i++) {
+      const p = iso((i - 1) * 80, 38, 120);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 50, 16, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(13,122,138,0.06)";
+      ctx.fill();
+    }
+
+    const focus = engine.focusedFloor;
+    const t = (ts || 0) / 1000;
+    cam.scale += (cam.targetScale - cam.scale) * 0.12;
+    const desiredFocusY = focus == null ? 0 : (focus - 2.2) * 14;
+    cam.focusY += (desiredFocusY - cam.focusY) * 0.08;
+
+    // draw floors bottom to top for occlusion-ish, but when focused lift upper floors
+    DEPARTMENTS.forEach(dept => {
+      const yBase = -dept.floor * FLOOR_H;
+      let alpha = 1;
+      let lift = 0;
+      if (focus != null) {
+        if (dept.floor > focus) {
+          lift = 22 + (dept.floor - focus) * 16 + Math.sin(t * 2 + dept.floor) * 1.5;
+          alpha = Math.max(0.1, 0.48 - (dept.floor - focus) * 0.1);
+        } else if (dept.floor < focus) {
+          alpha = 0.32;
+        } else {
+          lift = -4;
+          alpha = 1;
+        }
+      }
+      const visibleAgents = engine.filtered().some(a => a.dept === dept.id) || !engine.filter;
+      if (engine.filter && !engine.agents.some(a => a.dept === dept.id && engine.filtered().includes(a))) {
+        alpha *= 0.25;
+      }
+      drawFloor(dept, yBase, alpha, lift);
+    });
+
+    // dim filtered-out robots by redrawn overlay? handled via alpha on floors mostly
+    ctx.restore();
+
+    // title watermark subtle
+    ctx.save();
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = c.dark ? "#fff" : "#000";
+    ctx.font = "800 48px Syne, sans-serif";
+    ctx.fillText("智枢", 20, h - 28);
+    ctx.restore();
+
+    requestAnimationFrame(drawScene);
+  }
+
+  function screenToScene(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const sx = (x - (canvas.clientWidth / 2 + cam.x)) / cam.scale;
+    const sy = (y - (canvas.clientHeight / 2 + cam.y + cam.focusY)) / cam.scale;
+    return { x: sx, y: sy, cx: x, cy: y };
+  }
+
+  function pick(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    // hitRegions stored in scene space after transform — convert
+    let best = null, bestD = 1e9;
+    for (const h of hitRegions) {
+      const hx = canvas.clientWidth / 2 + cam.x + h.x * cam.scale;
+      const hy = canvas.clientHeight / 2 + cam.y + cam.focusY + h.y * cam.scale;
+      const d = Math.hypot(x - hx, y - hy);
+      const rr = h.r * cam.scale * (h.type === "floor" ? 1 : 1);
+      if (d < rr && d < bestD) {
+        // prefer agents over floors
+        const score = d - (h.type === "agent" ? 30 : 0);
+        if (score < bestD) { bestD = score; best = h; }
+      }
+    }
+    return best;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    dragging = false;
+    lastPtr = { x: e.clientX, y: e.clientY, moved: false };
+    canvas.classList.add("dragging");
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!lastPtr) return;
+    const dx = e.clientX - lastPtr.x;
+    const dy = e.clientY - lastPtr.y;
+    if (Math.hypot(dx, dy) > 4) lastPtr.moved = true;
+    if (lastPtr.moved) {
+      dragging = true;
+      cam.x += dx;
+      cam.y += dy;
+      lastPtr.x = e.clientX;
+      lastPtr.y = e.clientY;
+    }
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    canvas.classList.remove("dragging");
+    if (lastPtr && !lastPtr.moved) {
+      const hit = pick(e.clientX, e.clientY);
+      if (hit?.type === "agent") {
+        engine.select(hit.id);
+        showMobile("right");
+      } else if (hit?.type === "floor") {
+        engine.focusFloor(hit.floor);
+      }
+    }
+    lastPtr = null;
+    dragging = false;
+  });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const f = e.deltaY > 0 ? 0.92 : 1.08;
+    cam.targetScale = Math.min(1.85, Math.max(0.55, cam.targetScale * f));
+  }, { passive: false });
+
+  /* ---------- Theme / search / mobile ---------- */
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    $("#btnTheme").textContent = theme === "dark" ? "浅色" : "深色";
+    localStorage.setItem("zhishu-theme", theme);
+  }
+  applyTheme(localStorage.getItem("zhishu-theme") || "light");
+
+  $("#btnTheme").onclick = () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next);
+  };
+  $("#btnZoomIn").onclick = () => { cam.targetScale = Math.min(1.85, cam.targetScale * 1.12); };
+  $("#btnZoomOut").onclick = () => { cam.targetScale = Math.max(0.55, cam.targetScale * 0.9); };
+  $("#btnResetCam").onclick = () => { fitCamera(); engine.focusedFloor = null; engine.emit("focus"); };
+
+  $("#search").addEventListener("input", (e) => {
+    engine.setFilter(e.target.value);
+    const list = engine.filtered();
+    if (list.length === 1) engine.select(list[0].id);
+  });
+
+  $("#chatSend").onclick = () => {
+    const v = $("#chatInput").value;
+    $("#chatInput").value = "";
+    handleChat(v);
+  };
+  $("#chatInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { $("#chatSend").click(); }
+  });
+
+  function showMobile(tab) {
+    document.querySelectorAll(".mobile-tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    $("#leftPanel").classList.toggle("show", tab === "left");
+    $("#rightPanel").classList.toggle("show", tab === "right");
+    $("#stageWrap").classList.toggle("hide", tab !== "stage");
+  }
+  document.querySelectorAll(".mobile-tabs button").forEach(b => {
+    b.onclick = () => showMobile(b.dataset.tab);
+  });
+
+  engine.subscribe(() => {
+    renderLeft();
+    renderDetail();
+    renderHud();
+  });
+
+  window.addEventListener("resize", resize);
+  resize();
+  renderLegend();
+  renderLeft();
+  renderDetail();
+  renderHud();
+  chatBot("指挥中心已上线。数据由本地状态引擎驱动，场景、面板与对话保持同步。输入「状态」查看概况。");
+  requestAnimationFrame(drawScene);
+
+  // Expose for automated tests
+  window.__ZHISHU__ = { engine, CursorCloudApi, DATA_MODE, handleChat, cam, applyTheme };
+  </script>
+</body>
+</html>
